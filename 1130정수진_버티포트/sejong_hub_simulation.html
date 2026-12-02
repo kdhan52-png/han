@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>충청권 UAM 세종 허브 10초 이동 시뮬레이션</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #070b14; color: #fff; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
+    #canvas-container { position: relative; width: 1280px; height: 720px; box-shadow: 0 20px 60px rgba(0, 229, 255, 0.25); border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 229, 255, 0.4); }
+    canvas { width: 100%; height: 100%; display: block; }
+    #controls { margin-top: 15px; display: flex; gap: 15px; align-items: center; }
+    .btn { background: linear-gradient(135deg, #00e5ff, #0077ff); color: #020b18; font-weight: bold; border: none; padding: 10px 24px; border-radius: 8px; cursor: pointer; font-size: 15px; transition: all 0.2s; }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(0, 229, 255, 0.5); }
+    #status { font-family: monospace; font-size: 14px; color: #00e5ff; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container">
+    <canvas id="simCanvas" width="1920" height="1080"></canvas>
+  </div>
+  <div id="controls">
+    <button class="btn" id="replayBtn" onclick="startAnimation()">다시 재생 (Replay)</button>
+    <button class="btn" id="downloadBtn" onclick="exportVideo()">동영상 다운로드 (.webm / .mp4)</button>
+    <span id="status">준비 완료 (10초 시뮬레이션)</span>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusText = document.getElementById('status');
+
+    // 거점 좌표 정의 (1920x1080 기준)
+    // 세종 (중앙 허브)
+    const SEJONG = { name: "세종 허브 (Central Hub)", x: 960, y: 520, code: "SJJ-HUB", color: "#00e5ff" };
+    // 대전 (남동쪽)
+    const DAEJEON = { name: "대전 버티포트", x: 1350, y: 840, code: "DJN-01", color: "#38bdf8" };
+    // 청주 (북동쪽)
+    const CHEONGJU = { name: "청주·오송 버티포트", x: 1420, y: 260, code: "CJJ-02", color: "#34d399" };
+    // 공주 (서쪽)
+    const GONGJU = { name: "공주 버티포트", x: 480, y: 560, code: "GJU-03", color: "#fbbf24" };
+
+    const nodes = [SEJONG, DAEJEON, CHEONGJU, GONGJU];
+
+    let startTime = null;
+    const DURATION = 10000; // 10초
+    let isRecording = false;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    // 배경 지도 격자 및 하천 라인
+    function drawBackground(t) {
+      // 짙은 미래형 사이버 테마 그라데이션
+      const grad = ctx.createRadialGradient(960, 540, 100, 960, 540, 1100);
+      grad.addColorStop(0, '#0c192e');
+      grad.addColorStop(0.6, '#060d19');
+      grad.addColorStop(1, '#02060d');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1920, 1080);
+
+      // 하이테크 레이더 그리드
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.05)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < 1920; x += 80) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1080); ctx.stroke();
+      }
+      for (let y = 0; y < 1080; y += 80) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(1920, y); ctx.stroke();
+      }
+
+      // 금강 수계 곡선 표현 (공주 -> 세종 -> 청주/대전 방면 흐름)
+      ctx.beginPath();
+      ctx.moveTo(200, 680);
+      ctx.bezierCurveTo(460, 600, 750, 620, 960, 550);
+      ctx.bezierCurveTo(1150, 480, 1280, 360, 1600, 310);
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.18)";
+      ctx.lineWidth = 42;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // 갑천 지류 (세종 -> 대전 방향)
+      ctx.beginPath();
+      ctx.moveTo(980, 560);
+      ctx.bezierCurveTo(1100, 650, 1220, 720, 1360, 920);
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.12)";
+      ctx.lineWidth = 26;
+      ctx.stroke();
+
+      // 세종 허브 중심 파동 펄스 링
+      const pulse = (t % 2000) / 2000;
+      ctx.beginPath();
+      ctx.arc(SEJONG.x, SEJONG.y, 80 + pulse * 280, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(0, 229, 255, ${0.4 * (1 - pulse)})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(SEJONG.x, SEJONG.y, 140 + pulse * 450, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(0, 229, 255, ${0.2 * (1 - pulse)})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // 허브 연결 회랑 (Air Corridor) 그리기
+    function drawCorridors(progress) {
+      const corridors = [
+        { from: DAEJEON, to: SEJONG },
+        { from: CHEONGJU, to: SEJONG },
+        { from: GONGJU, to: SEJONG }
+      ];
+
+      corridors.forEach(c => {
+        // 기본 점선 회랑
+        ctx.beginPath();
+        ctx.moveTo(c.from.x, c.from.y);
+        ctx.lineTo(c.to.x, c.to.y);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 12]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 활성화된 네온 에너지 회랑
+        const drawLen = Math.min(1, progress * 1.5);
+        const curX = c.from.x + (c.to.x - c.from.x) * drawLen;
+        const curY = c.from.y + (c.to.y - c.from.y) * drawLen;
+
+        ctx.beginPath();
+        ctx.moveTo(c.from.x, c.from.y);
+        ctx.lineTo(curX, curY);
+        ctx.strokeStyle = "rgba(0, 229, 255, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = "#00e5ff";
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      });
+    }
+
+    // 거점 버티포트 노드 그리기
+    function drawNodes(t) {
+      nodes.forEach(node => {
+        const isHub = (node === SEJONG);
+
+        // 외곽 헤일로
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, isHub ? 32 : 22, 0, Math.PI * 2);
+        ctx.fillStyle = isHub ? "rgba(0, 229, 255, 0.25)" : "rgba(255, 255, 255, 0.12)";
+        ctx.fill();
+
+        // 메인 노드 써클
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, isHub ? 18 : 12, 0, Math.PI * 2);
+        ctx.fillStyle = node.color;
+        ctx.shadowColor = node.color;
+        ctx.shadowBlur = isHub ? 20 : 12;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // 노드 레이블 카드
+        ctx.fillStyle = "rgba(5, 15, 30, 0.85)";
+        const cardW = isHub ? 260 : 200;
+        const cardH = isHub ? 65 : 50;
+        const cardX = node.x - cardW / 2;
+        const cardY = isHub ? node.y - 85 : node.y + 25;
+
+        ctx.fillRect(cardX, cardY, cardW, cardH);
+        ctx.strokeStyle = node.color;
+        ctx.lineWidth = isHub ? 2 : 1;
+        ctx.strokeRect(cardX, cardY, cardW, cardH);
+
+        // 텍스트 출력
+        ctx.fillStyle = "#ffffff";
+        ctx.font = isHub ? "bold 20px sans-serif" : "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(node.name, node.x, cardY + (isHub ? 28 : 22));
+
+        ctx.fillStyle = node.color;
+        ctx.font = isHub ? "13px monospace" : "11px monospace";
+        const subInfo = isHub ? "세종 초광역 UAM 복합환승 메가허브" : "도심 버티포트 & FSV 무인연계";
+        ctx.fillText(subInfo, node.x, cardY + (isHub ? 50 : 40));
+      });
+    }
+
+    // eVTOL 기체 그리기 헬퍼 함수
+    function drawEvtol(x, y, angle, label, color = "#00e5ff") {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // 기체 섀도우 & 추진체 라이트
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 18;
+
+      // eVTOL 본체 기체 (날렵한 제트/드론 형태)
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(-14, -10);
+      ctx.lineTo(-8, 0);
+      ctx.lineTo(-14, 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // 양측 로터 윙
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-2, -18);
+      ctx.lineTo(-2, 18);
+      ctx.stroke();
+
+      // 로터 블레이드 포인트
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(-2, -18, 4, 0, Math.PI * 2);
+      ctx.arc(-2, 18, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // 기체 라벨
+      ctx.fillStyle = "#e0f2fe";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, y - 22);
+    }
+
+    // FSV (무인 자율주행 지상 셔틀) 순환 시각화
+    function drawFSV(t) {
+      // 세종 허브 주변을 순환하는 도심 무인 FSV 셔틀 팟
+      const fsvSpeed = t * 0.002;
+      for (let i = 0; i < 4; i++) {
+        const angle = fsvSpeed + (i * Math.PI / 2);
+        const radius = 60 + Math.sin(t * 0.003 + i) * 10;
+        const fx = SEJONG.x + Math.cos(angle) * (radius * 1.6);
+        const fy = SEJONG.y + Math.sin(angle) * radius;
+
+        ctx.fillStyle = "#facc15";
+        ctx.shadowColor = "#facc15";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.roundRect(fx - 7, fy - 4, 14, 8, 3);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // 10초 타임라인 애니메이션 렌더 함수
+    function render(currentTime) {
+      if (!startTime) startTime = currentTime;
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(1, elapsed / DURATION);
+
+      ctx.clearRect(0, 0, 1920, 1080);
+
+      // 1. 배경 및 하천 수계
+      drawBackground(elapsed);
+
+      // 2. 항공 회랑
+      drawCorridors(progress);
+
+      // 3. 지상 무인교통(FSV) 환승
+      drawFSV(elapsed);
+
+      // 4. 버티포트 거점 노드
+      drawNodes(elapsed);
+
+      // 5. 비행 궤적 및 eVTOL 이동 (세종 중심 허브 왕복)
+      // Phase 1 (0s ~ 5.0s): 대전, 청주, 공주 -> [세종 허브로 집중 수직 착륙]
+      if (progress < 0.5) {
+        const p1 = progress / 0.5; // 0 to 1
+
+        // 대전 -> 세종 eVTOL
+        const dx = DAEJEON.x + (SEJONG.x - DAEJEON.x) * p1;
+        const dy = DAEJEON.y + (SEJONG.y - DAEJEON.y) * p1;
+        const angleD = Math.atan2(SEJONG.y - DAEJEON.y, SEJONG.x - DAEJEON.x);
+        drawEvtol(dx, dy, angleD, "eVTOL-1 (대전 ➔ 세종 허브)", "#38bdf8");
+
+        // 청주 -> 세종 eVTOL
+        const cx = CHEONGJU.x + (SEJONG.x - CHEONGJU.x) * p1;
+        const cy = CHEONGJU.y + (SEJONG.y - CHEONGJU.y) * p1;
+        const angleC = Math.atan2(SEJONG.y - CHEONGJU.y, SEJONG.x - CHEONGJU.x);
+        drawEvtol(cx, cy, angleC, "eVTOL-2 (청주공항 ➔ 세종 허브)", "#34d399");
+
+        // 공주 -> 세종 eVTOL
+        const gx = GONGJU.x + (SEJONG.x - GONGJU.x) * p1;
+        const gy = GONGJU.y + (SEJONG.y - GONGJU.y) * p1;
+        const angleG = Math.atan2(SEJONG.y - GONGJU.y, SEJONG.x - GONGJU.x);
+        drawEvtol(gx, gy, angleG, "eVTOL-3 (공주 ➔ 세종 허브)", "#fbbf24");
+      }
+      // Phase 2 (5.0s ~ 10.0s): 세종 허브 환승 후 [각 도시로 방사형 재출발]
+      else {
+        const p2 = (progress - 0.5) / 0.5; // 0 to 1
+
+        // 세종 -> 공주 eVTOL
+        const gx = SEJONG.x + (GONGJU.x - SEJONG.x) * p2;
+        const gy = SEJONG.y + (GONGJU.y - SEJONG.y) * p2;
+        const angleG = Math.atan2(GONGJU.y - SEJONG.y, GONGJU.x - SEJONG.x);
+        drawEvtol(gx, gy, angleG, "eVTOL-Hub-A (세종 ➔ 공주 환승편)", "#fbbf24");
+
+        // 세종 -> 대전 eVTOL
+        const dx = SEJONG.x + (DAEJEON.x - SEJONG.x) * p2;
+        const dy = SEJONG.y + (DAEJEON.y - SEJONG.y) * p2;
+        const angleD = Math.atan2(DAEJEON.y - SEJONG.y, DAEJEON.x - SEJONG.x);
+        drawEvtol(dx, dy, angleD, "eVTOL-Hub-B (세종 ➔ 대전 첨단특구)", "#38bdf8");
+
+        // 세종 -> 청주 eVTOL
+        const cx = SEJONG.x + (CHEONGJU.x - SEJONG.x) * p2;
+        const cy = SEJONG.y + (CHEONGJU.y - SEJONG.y) * p2;
+        const angleC = Math.atan2(CHEONGJU.y - SEJONG.y, CHEONGJU.x - SEJONG.x);
+        drawEvtol(cx, cy, angleC, "eVTOL-Hub-C (세종 ➔ 청주 오송/공항)", "#34d399");
+      }
+
+      // 6. HUD 상태창 및 헤더 오버레이
+      drawHUD(elapsed, progress);
+
+      // 진행률 표시
+      statusText.innerText = `재생 중: ${(elapsed / 1000).toFixed(1)}s / 10.0s (세종 중심 상호이동 시뮬레이션)`;
+
+      if (progress < 1) {
+        requestAnimationFrame(render);
+      } else {
+        statusText.innerText = "10초 시뮬레이션 완료! (다시 재생 또는 다운로드 가능)";
+        if (isRecording && mediaRecorder && mediaRecorder.state === "recording") {
+          mediaRecorder.stop();
+        }
+      }
+    }
+
+    // 미래형 HUD 계측기 인터페이스 오버레이
+    function drawHUD(elapsed, progress) {
+      // 상단 타이틀 바
+      ctx.fillStyle = "rgba(4, 10, 22, 0.9)";
+      ctx.fillRect(0, 0, 1920, 80);
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.4)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 80);
+      ctx.lineTo(1920, 80);
+      ctx.stroke();
+
+      ctx.fillStyle = "#00e5ff";
+      ctx.font = "bold 28px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("충청권 메가시티 UAM 버티포트 입체 모빌리티망 (세종 메가허브)", 50, 50);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "16px monospace";
+      ctx.textAlign = "right";
+      const phaseName = progress < 0.5 ? "PHASE 1: 광역 버티포트 ➔ 세종 허브 집결" : "PHASE 2: 세종 허브 환승 ➔ 전 도심 방사형 이동 & FSV 연계";
+      ctx.fillText(`TIME: ${(elapsed / 1000).toFixed(1)}s | 10.0s  |  STATUS: [${phaseName}]`, 1870, 50);
+
+      // 하단 FSV 무인 셔틀 및 환승 안내창
+      ctx.fillStyle = "rgba(4, 10, 22, 0.85)";
+      ctx.fillRect(50, 960, 1820, 75);
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.3)";
+      ctx.strokeRect(50, 960, 1820, 75);
+
+      ctx.fillStyle = "#facc15";
+      ctx.font = "bold 18px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("⚡ FSV (무인 자율주행 지상 도심교통) 환승 현황:", 70, 1005);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "16px sans-serif";
+      ctx.fillText("세종 허브 도착 즉시 지하/지상 콩코스에서 정부청사·호수공원·국회세종의사당행 무인 FSV 셔틀 연계 환승 (대기시간 0분 MaaS)", 520, 1005);
+
+      // 하단 프로그레스 바
+      ctx.fillStyle = "#00e5ff";
+      ctx.fillRect(50, 1030, 1820 * progress, 5);
+    }
+
+    function startAnimation() {
+      startTime = null;
+      requestAnimationFrame(render);
+    }
+
+    // 동영상 파일 (.webm) 내보내기 함수
+    function exportVideo() {
+      recordedChunks = [];
+      const stream = canvas.captureStream(30); // 30 FPS
+      const options = { mimeType: 'video/webm;codecs=vp9' };
+      try {
+        mediaRecorder = new MediaRecorder(stream, options);
+      } catch (e) {
+        mediaRecorder = new MediaRecorder(stream);
+      }
+
+      mediaRecorder.ondataavailable = function(e) {
+        if (e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = function() {
+        const blob = new Blob(recordedChunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = 'chungcheong_uam_10s_simulation.webm';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          window.URL.revokeObjectURL(url);
+        }, 100);
+        statusText.innerText = "동영상 파일(chungcheong_uam_10s_simulation.webm)이 다운로드되었습니다!";
+        isRecording = false;
+      };
+
+      isRecording = true;
+      mediaRecorder.start();
+      startAnimation();
+    }
+
+    // 페이지 진입 시 자동 시작
+    window.onload = () => {
+      startAnimation();
+    };
+  </script>
+</body>
+</html>

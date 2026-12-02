@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>충청권 UAM & FSV 입체 모빌리티 시스템 포털</title>
+  <style>
+    :root {
+      --bg: #070e1b;
+      --card-bg: #0d1b2e;
+      --accent: #00e5ff;
+      --accent2: #38bdf8;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background-color: var(--bg); color: var(--text); font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; padding: 40px 20px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 50px; }
+    header h1 { font-size: 2.6rem; color: var(--accent); margin-bottom: 12px; font-weight: 800; text-shadow: 0 0 25px rgba(0, 229, 255, 0.4); }
+    header p { font-size: 1.15rem; color: var(--text-muted); }
+    
+    .section-title { font-size: 1.8rem; margin: 40px 0 20px; border-left: 5px solid var(--accent); padding-left: 15px; color: #fff; }
+    
+    /* 비디오 플레이어 섹션 */
+    .video-card { background: var(--card-bg); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 16px; padding: 25px; box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6); margin-bottom: 50px; }
+    .video-frame-wrap { position: relative; width: 100%; padding-bottom: 56.25%; height: 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(0, 229, 255, 0.2); }
+    .video-frame-wrap iframe { position: absolute; top:0; left: 0; width: 100%; height: 100%; border: none; }
+    .video-info { margin-top: 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+    .btn-action { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #00e5ff, #0077ff); color: #020b18; font-weight: bold; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-size: 1rem; transition: transform 0.2s, box-shadow 0.2s; }
+    .btn-action:hover { transform: translateY(-2px); box-shadow: 0 6px 25px rgba(0, 229, 255, 0.5); }
+
+    /* 4대 도시 버티포트 갤러리 */
+    .grid-2x2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(580px, 1fr)); gap: 28px; }
+    .hub-card { background: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; overflow: hidden; transition: transform 0.3s, border-color 0.3s; }
+    .hub-card:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 10px 30px rgba(0, 229, 255, 0.2); }
+    .hub-card.featured { border-color: rgba(0, 229, 255, 0.5); box-shadow: 0 8px 30px rgba(0, 229, 255, 0.15); }
+    .img-box { width: 100%; height: 340px; overflow: hidden; position: relative; }
+    .img-box img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s; }
+    .hub-card:hover .img-box img { transform: scale(1.03); }
+    .tag { position: absolute; top: 15px; left: 15px; background: rgba(5, 15, 30, 0.85); border: 1px solid var(--accent); color: var(--accent); padding: 5px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: bold; backdrop-filter: blur(8px); }
+    .card-body { padding: 22px; }
+    .card-body h3 { font-size: 1.4rem; color: #fff; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .card-body p { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 8px; }
+    .badge-list { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+    .badge { background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.3); color: var(--accent); font-size: 0.8rem; padding: 4px 10px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>충청권 초광역 UAM · FSV 입체 모빌리티 시스템</h1>
+      <p>대전광역시 · 세종특별자치시 · 청주시 · 공주시 도심 연결 버티포트 & 세종 허브 10초 상호이동 시뮬레이션</p>
+    </header>
+
+    <!-- 10초 동영상 플레이어 -->
+    <h2 class="section-title">🎬 세종 중심 메가허브 UAM 10초 이동 동영상 (Simulation)</h2>
+    <div class="video-card">
+      <div class="video-frame-wrap">
+        <iframe src="sejong_hub_simulation.html" allow="autoplay"></iframe>
+      </div>
+      <div class="video-info">
+        <div>
+          <strong style="color: #00e5ff; font-size: 1.1rem;">⏱️ 10초 UAM 상호이동 시퀀스</strong>
+          <p style="font-size: 0.95rem; color: #cbd5e1; margin-top: 4px;">대전·청주·공주에서 세종 허브로 집결 수직 착륙 ➔ 세종 허브 무인 환승 ➔ 전 도심 방사형 순항 비행 및 FSV 지상 셔틀 연계</p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+          <button onclick="document.querySelector('iframe').contentWindow.startAnimation()" class="btn-action" style="cursor: pointer; border: none;">▶ 다시 재생</button>
+          <button onclick="document.querySelector('iframe').contentWindow.exportVideo()" class="btn-action" style="cursor: pointer; border: none; background: linear-gradient(135deg, #10b981, #059669); color: white;">⤓ 비디오 파일로 다운로드</button>
+          <a href="sejong_hub_simulation.html" target="_blank" class="btn-action">전체화면 모드 ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4대 도시 버티포트 갤러리 -->
+    <h2 class="section-title">🏙️ 4대 도심별 거점 버티포트 (Vertiport Hub)</h2>
+    <div class="grid-2x2">
+      
+      <!-- 세종 -->
+      <div class="hub-card featured">
+        <div class="img-box">
+          <span class="tag">CENTRAL HUB · 세종</span>
+          <img src="sejong_vertiport.jpg" alt="세종 중심 메가 버티포트 허브">
+        </div>
+        <div class="card-body">
+          <h3>세종 중심 메가 버티포트 허브 <span style="color:#00e5ff; font-size:1rem;">중앙 환승 거점</span></h3>
+          <p><strong>입지:</strong> 정부세종청사 중앙공원 & 나성동 어반아트리움 상공</p>
+          <p>충청권 UAM 노선망의 핵심 관제 및 종합 환승 허브. 다수의 다층 옥상 FATO 패드와 금강 수변 공중회랑을 직결하고 지하 환승 콩코스를 통해 무인 자율주행 셔틀(FSV)이 정부청사와 세종 시내 전역을 논스톱 연계합니다.</p>
+          <div class="badge-list">
+            <span class="badge">옥상 멀티 FATO</span>
+            <span class="badge">금강 수변 공역</span>
+            <span class="badge">FSV 정부청사 직결</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 대전 -->
+      <div class="hub-card">
+        <div class="img-box">
+          <span class="tag">INNOVATION HUB · 대전</span>
+          <img src="daejeon_vertiport.jpg" alt="대전 버티포트 허브">
+        </div>
+        <div class="card-body">
+          <h3>대전역 & 대덕특구 버티포트 허브 <span style="color:#38bdf8; font-size:1rem;">R&D·교통 축</span></h3>
+          <p><strong>입지:</strong> 대전역 복합환승센터 및 대덕사이언스콤플렉스</p>
+          <p>경부선 고속철도(KTX/SRT) 및 도시철도 1·2호선(트램)과 완벽히 연계되는 첨단 고층 버티포트. 비즈니스 승객과 연구 인력이 세종 허브까지 8분 만에 이동합니다.</p>
+          <div class="badge-list">
+            <span class="badge">KTX 복합환승</span>
+            <span class="badge">도시철도 2호선 트램</span>
+            <span class="badge">대덕특구 R&D 연계</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 청주 -->
+      <div class="hub-card">
+        <div class="img-box">
+          <span class="tag">AERO-RAIL HUB · 청주</span>
+          <img src="cheongju_vertiport.jpg" alt="청주공항 및 오송 버티포트">
+        </div>
+        <div class="card-body">
+          <h3>청주공항 & 오송 버티포트 터미널 <span style="color:#34d399; font-size:1rem;">국제항공·철도</span></h3>
+          <p><strong>입지:</strong> 청주국제공항 여객터미널 및 KTX 오송역 복합환승축</p>
+          <p>여객 및 항공화물 겸용 버티포트 터미널. 청주국제공항 활주로 접근 경로와 분리된 전용 UAM 회랑을 통해 오송 바이오밸리와 세종 메가허브를 초고속 직결합니다.</p>
+          <div class="badge-list">
+            <span class="badge">청주국제공항 직결</span>
+            <span class="badge">오송 KTX 환승</span>
+            <span class="badge">자동화 화물·여객</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 공주 -->
+      <div class="hub-card">
+        <div class="img-box">
+          <span class="tag">HERITAGE HUB · 공주</span>
+          <img src="gongju_vertiport.jpg" alt="공주 금강 수변 버티포트">
+        </div>
+        <div class="card-body">
+          <h3>공주 금강 수변 버티포트 허브 <span style="color:#fbbf24; font-size:1rem;">문화관광·생태</span></h3>
+          <p><strong>입지:</strong> 신관동 금강변 복합터미널 및 공주종합터미널 둔치</p>
+          <p>백제 문화유산(공산성, 무령왕릉)과 금강 생태 회랑을 품은 친환경 목재·유리 융합 버티포트. 착륙 즉시 자율주행 무인 관광 FSV 셔틀로 문화재 지구를 편리하게 탐방합니다.</p>
+          <div class="badge-list">
+            <span class="badge">금강 수변 친환경 랜드마크</span>
+            <span class="badge">백제역사유적 FSV 투어</span>
+            <span class="badge">세종-공주 7분 주파</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</body>
+</html>
